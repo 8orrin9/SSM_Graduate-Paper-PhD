@@ -1,0 +1,53 @@
+# 실험 설정. 값을 바꾸면 3.8절(열린 설계 결정)과 논문 본문의 수치도 함께 바꿔야 한다.
+
+seed: 42
+
+data:
+  n_departments: 6
+  n_vendors: 40
+  n_items: 150
+  n_requests: 500
+  fiscal_year: 2026
+  # 숨은 규칙이 결정에 영향을 주는 요청의 목표 비율 (3.2.4절: 30~40%)
+  hidden_rule_share: 0.35
+
+llm:
+  # provider: anthropic | openai | mock
+  # mock은 소프트웨어 동작 확인용이다. mock 결과는 논문에 쓰면 안 된다.
+  provider: anthropic
+  model: claude-opus-5-5          # 주 실험 모델
+  secondary_model: claude-sonnet-5-5  # 일반화 확인용
+  temperature_decision: 0.0
+  temperature_sampling: 0.7
+  max_tokens: 1200
+
+retrieval:
+  # embedding: sentence-transformers | tfidf
+  embedding: sentence-transformers
+  st_model: paraphrase-multilingual-MiniLM-L12-v2
+  top_k: 5
+  prioritize_corrected: true
+
+autonomy:
+  window: 100                # 평가 구간 N (N=50이면 50/50 정답도 Wilson 하한 0.929라 0.93 이상 기준은 도달 불가)
+  z: 1.96
+  accuracy_lower_bound:      # 승급 기준 (Wilson 하한). N=100에서 각각 95, 96, 98건 이상 정답에 해당
+    L1: 0.88
+    L2: 0.90
+    L3: 0.93
+  max_intervention_rate: 0.10
+  agreement_samples: 5
+  agreement_threshold: 0.8   # 5회 중 4회
+  audit_rate: 0.10
+  demotion_error_rate: 0.05
+  amount_tiers:              # 원
+    small: 20000000
+    large: 100000000
+
+reviewer:
+  # 정답 검토자의 근거 누락 확률 (민감도 분석용, 기본 0)
+  rationale_omission_rate: 0.0
+
+experiment:
+  conditions: [A, B, C, D, E]
+  repeats: 3

@@ -1,0 +1,79 @@
+@prefix rr: <http://www.w3.org/ns/r2rml#> .
+@prefix pr: <https://example.org/procurement#> .
+
+# 원천 테이블(약어 컬럼)과 온톨로지 개념의 대응 (R2RML, W3C 2012).
+# semantic_layer.py가 이 파일을 읽어 원천 행을 온톨로지 속성 이름으로 바꾼다.
+
+<#PR_HDR> a rr:TriplesMap ;
+  rr:logicalTable [ rr:tableName "PR_HDR" ] ;
+  rr:subjectMap [ rr:template "https://example.org/data/request/{PR_NO}" ; rr:class pr:PurchaseRequest ] ;
+  rr:predicateObjectMap [ rr:predicate pr:requestedBy ; rr:objectMap [ rr:column "REQ_DEPT_CD" ] ] ;
+  rr:predicateObjectMap [ rr:predicate pr:requestDate ; rr:objectMap [ rr:column "REQ_DT" ] ] ;
+  rr:predicateObjectMap [ rr:predicate pr:urgent ; rr:objectMap [ rr:column "URG_FLG" ] ] ;
+  rr:predicateObjectMap [ rr:predicate pr:status ; rr:objectMap [ rr:column "STS_CD" ] ] ;
+  rr:predicateObjectMap [ rr:predicate pr:description ; rr:objectMap [ rr:column "REQ_DESC" ] ] .
+
+<#PR_ITM> a rr:TriplesMap ;
+  rr:logicalTable [ rr:tableName "PR_ITM" ] ;
+  rr:subjectMap [ rr:template "https://example.org/data/line/{PR_NO}/{LN_NO}" ; rr:class pr:RequestLine ] ;
+  rr:predicateObjectMap [ rr:predicate pr:lineItem ; rr:objectMap [ rr:column "ITM_CD" ] ] ;
+  rr:predicateObjectMap [ rr:predicate pr:quantity ; rr:objectMap [ rr:column "QTY" ] ] ;
+  rr:predicateObjectMap [ rr:predicate pr:unitPrice ; rr:objectMap [ rr:column "UNIT_PRC" ] ] ;
+  rr:predicateObjectMap [ rr:predicate pr:preferredVendor ; rr:objectMap [ rr:column "VND_CD" ] ] .
+
+<#VND_MST> a rr:TriplesMap ;
+  rr:logicalTable [ rr:tableName "VND_MST" ] ;
+  rr:subjectMap [ rr:template "https://example.org/data/vendor/{VND_CD}" ; rr:class pr:Vendor ] ;
+  rr:predicateObjectMap [ rr:predicate pr:vendorGrade ; rr:objectMap [ rr:column "VND_GRD" ] ] ;
+  rr:predicateObjectMap [ rr:predicate pr:businessType ; rr:objectMap [ rr:column "BIZ_TYP" ] ] .
+
+<#ITM_MST> a rr:TriplesMap ;
+  rr:logicalTable [ rr:tableName "ITM_MST" ] ;
+  rr:subjectMap [ rr:template "https://example.org/data/item/{ITM_CD}" ; rr:class pr:Item ] ;
+  rr:predicateObjectMap [ rr:predicate pr:itemName ; rr:objectMap [ rr:column "ITM_NM" ] ] ;
+  rr:predicateObjectMap [ rr:predicate pr:belongsTo ; rr:objectMap [ rr:column "ITM_GRP_CD" ] ] .
+
+<#ITM_GRP> a rr:TriplesMap ;
+  rr:logicalTable [ rr:tableName "ITM_GRP" ] ;
+  rr:subjectMap [ rr:template "https://example.org/data/itemgroup/{ITM_GRP_CD}" ; rr:class pr:ItemGroup ] ;
+  rr:predicateObjectMap [ rr:predicate pr:groupName ; rr:objectMap [ rr:column "GRP_NM" ] ] .
+
+<#CTR_PRC> a rr:TriplesMap ;
+  rr:logicalTable [ rr:tableName "CTR_PRC" ] ;
+  rr:subjectMap [ rr:template "https://example.org/data/contract/{VND_CD}/{ITM_CD}" ; rr:class pr:Contract ] ;
+  rr:predicateObjectMap [ rr:predicate pr:contractVendor ; rr:objectMap [ rr:column "VND_CD" ] ] ;
+  rr:predicateObjectMap [ rr:predicate pr:contractItem ; rr:objectMap [ rr:column "ITM_CD" ] ] ;
+  rr:predicateObjectMap [ rr:predicate pr:contractPrice ; rr:objectMap [ rr:column "CTR_PRC" ] ] ;
+  rr:predicateObjectMap [ rr:predicate pr:validTo ; rr:objectMap [ rr:column "VALID_TO" ] ] .
+
+<#QT> a rr:TriplesMap ;
+  rr:logicalTable [ rr:tableName "QT" ] ;
+  rr:subjectMap [ rr:template "https://example.org/data/quote/{PR_NO}/{VND_CD}" ; rr:class pr:Quote ] ;
+  rr:predicateObjectMap [ rr:predicate pr:quoteFor ; rr:objectMap [ rr:column "PR_NO" ] ] ;
+  rr:predicateObjectMap [ rr:predicate pr:quoteVendor ; rr:objectMap [ rr:column "VND_CD" ] ] ;
+  rr:predicateObjectMap [ rr:predicate pr:quoteAmount ; rr:objectMap [ rr:column "QT_AMT" ] ] .
+
+<#BDG> a rr:TriplesMap ;
+  rr:logicalTable [ rr:tableName "BDG" ] ;
+  rr:subjectMap [ rr:template "https://example.org/data/budget/{DEPT_CD}/{FY_QTR}" ; rr:class pr:Budget ] ;
+  rr:predicateObjectMap [ rr:predicate pr:budgetOf ; rr:objectMap [ rr:column "DEPT_CD" ] ] ;
+  rr:predicateObjectMap [ rr:predicate pr:fiscalQuarter ; rr:objectMap [ rr:column "FY_QTR" ] ] ;
+  rr:predicateObjectMap [ rr:predicate pr:budgetAmount ; rr:objectMap [ rr:column "BDG_AMT" ] ] ;
+  rr:predicateObjectMap [ rr:predicate pr:usedAmount ; rr:objectMap [ rr:column "USED_AMT" ] ] .
+
+<#DEPT> a rr:TriplesMap ;
+  rr:logicalTable [ rr:tableName "DEPT" ] ;
+  rr:subjectMap [ rr:template "https://example.org/data/dept/{DEPT_CD}" ; rr:class pr:Department ] ;
+  rr:predicateObjectMap [ rr:predicate pr:deptName ; rr:objectMap [ rr:column "DEPT_NM" ] ] .
+
+<#PO_HIST> a rr:TriplesMap ;
+  rr:logicalTable [ rr:tableName "PO_HIST" ] ;
+  rr:subjectMap [ rr:template "https://example.org/data/po/{PO_NO}" ; rr:class pr:PurchaseOrder ] ;
+  rr:predicateObjectMap [ rr:predicate pr:orderVendor ; rr:objectMap [ rr:column "VND_CD" ] ] ;
+  rr:predicateObjectMap [ rr:predicate pr:dueDate ; rr:objectMap [ rr:column "DUE_DT" ] ] .
+
+<#GR_HIST> a rr:TriplesMap ;
+  rr:logicalTable [ rr:tableName "GR_HIST" ] ;
+  rr:subjectMap [ rr:template "https://example.org/data/gr/{PO_NO}" ; rr:class pr:GoodsReceipt ] ;
+  rr:predicateObjectMap [ rr:predicate pr:receiptOf ; rr:objectMap [ rr:column "PO_NO" ] ] ;
+  rr:predicateObjectMap [ rr:predicate pr:receiptDate ; rr:objectMap [ rr:column "GR_DT" ] ] .

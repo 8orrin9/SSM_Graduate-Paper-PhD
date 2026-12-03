@@ -1,0 +1,121 @@
+@prefix pr:   <https://example.org/procurement#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+
+# 가상 구매 조직의 의미 레이어(C1). 3.3절 참조.
+# 숨은 규칙(H1~H6)은 이 온톨로지에 넣지 않는다. 온톨로지는 데이터의 "의미"만 담고 "판단 기준"은 담지 않는다.
+
+<https://example.org/procurement> a owl:Ontology ;
+    rdfs:label "구매요청 승인 판단 온톨로지"@ko ;
+    owl:versionInfo "0.1" .
+
+########## 클래스 ##########
+pr:PurchaseRequest a owl:Class ; rdfs:label "구매요청"@ko ;
+    rdfs:comment "현업 부서가 올린 구매요청. 승인, 반려, 추가 견적 요청, 상위 결재 이관 중 하나로 처리된다."@ko .
+pr:RequestLine a owl:Class ; rdfs:label "요청품목"@ko ;
+    rdfs:comment "구매요청에 포함된 개별 품목 줄."@ko .
+pr:Item a owl:Class ; rdfs:label "품목"@ko .
+pr:ItemGroup a owl:Class ; rdfs:label "품목군"@ko ;
+    rdfs:comment "품목의 분류. 같은 품목군은 같은 공급 시장을 공유한다."@ko .
+pr:Vendor a owl:Class ; rdfs:label "공급업체"@ko .
+pr:Contract a owl:Class ; rdfs:label "계약"@ko ;
+    rdfs:comment "공급업체와 품목 사이의 단가 계약. 유효 기간이 있다."@ko .
+pr:Quote a owl:Class ; rdfs:label "견적"@ko .
+pr:Budget a owl:Class ; rdfs:label "예산"@ko ;
+    rdfs:comment "부서별 분기 예산과 기집행액."@ko .
+pr:Department a owl:Class ; rdfs:label "부서"@ko .
+pr:PurchaseOrder a owl:Class ; rdfs:label "발주"@ko .
+pr:GoodsReceipt a owl:Class ; rdfs:label "입고"@ko .
+pr:PurchasingRule a owl:Class ; rdfs:label "구매규정"@ko ;
+    rdfs:comment "구매 규정집에 문서화된 명시 규정."@ko .
+pr:CodeValue a owl:Class ; rdfs:label "코드값"@ko .
+
+########## 객체 속성 (관계) ##########
+pr:requestedBy a owl:ObjectProperty ; rdfs:label "요청 부서"@ko ;
+    rdfs:domain pr:PurchaseRequest ; rdfs:range pr:Department .
+pr:hasLine a owl:ObjectProperty ; rdfs:label "포함 품목"@ko ;
+    rdfs:domain pr:PurchaseRequest ; rdfs:range pr:RequestLine .
+pr:lineItem a owl:ObjectProperty ; rdfs:label "대상 품목"@ko ;
+    rdfs:domain pr:RequestLine ; rdfs:range pr:Item .
+pr:preferredVendor a owl:ObjectProperty ; rdfs:label "희망 공급업체"@ko ;
+    rdfs:domain pr:RequestLine ; rdfs:range pr:Vendor .
+pr:belongsTo a owl:ObjectProperty ; rdfs:label "소속 품목군"@ko ;
+    rdfs:domain pr:Item ; rdfs:range pr:ItemGroup .
+pr:contractVendor a owl:ObjectProperty ; rdfs:label "계약 공급업체"@ko ;
+    rdfs:domain pr:Contract ; rdfs:range pr:Vendor .
+pr:contractItem a owl:ObjectProperty ; rdfs:label "계약 품목"@ko ;
+    rdfs:domain pr:Contract ; rdfs:range pr:Item .
+pr:quoteFor a owl:ObjectProperty ; rdfs:label "견적 대상 요청"@ko ;
+    rdfs:domain pr:Quote ; rdfs:range pr:PurchaseRequest .
+pr:quoteVendor a owl:ObjectProperty ; rdfs:label "견적 공급업체"@ko ;
+    rdfs:domain pr:Quote ; rdfs:range pr:Vendor .
+pr:budgetOf a owl:ObjectProperty ; rdfs:label "예산 부서"@ko ;
+    rdfs:domain pr:Budget ; rdfs:range pr:Department .
+pr:orderVendor a owl:ObjectProperty ; rdfs:label "발주 공급업체"@ko ;
+    rdfs:domain pr:PurchaseOrder ; rdfs:range pr:Vendor .
+pr:receiptOf a owl:ObjectProperty ; rdfs:label "입고 대상 발주"@ko ;
+    rdfs:domain pr:GoodsReceipt ; rdfs:range pr:PurchaseOrder .
+pr:codeOf a owl:ObjectProperty ; rdfs:label "코드 대상 속성"@ko ;
+    rdfs:domain pr:CodeValue .
+
+########## 데이터 속성 ##########
+pr:requestDate a owl:DatatypeProperty ; rdfs:label "요청일"@ko ; rdfs:range xsd:date .
+pr:urgent a owl:DatatypeProperty ; rdfs:label "긴급 요청 여부"@ko ; rdfs:range xsd:boolean .
+pr:status a owl:DatatypeProperty ; rdfs:label "요청 상태"@ko ; rdfs:range xsd:string .
+pr:quantity a owl:DatatypeProperty ; rdfs:label "수량"@ko ; rdfs:range xsd:integer .
+pr:unitPrice a owl:DatatypeProperty ; rdfs:label "요청 단가(원)"@ko ; rdfs:range xsd:decimal .
+pr:description a owl:DatatypeProperty ; rdfs:label "요청 사유"@ko ; rdfs:range xsd:string .
+pr:vendorGrade a owl:DatatypeProperty ; rdfs:label "공급업체 등급"@ko ; rdfs:range xsd:string .
+pr:vendorActive a owl:DatatypeProperty ; rdfs:label "거래 가능 여부"@ko ; rdfs:range xsd:boolean .
+pr:businessType a owl:DatatypeProperty ; rdfs:label "업종"@ko ; rdfs:range xsd:string .
+pr:itemName a owl:DatatypeProperty ; rdfs:label "품목명"@ko ; rdfs:range xsd:string .
+pr:groupName a owl:DatatypeProperty ; rdfs:label "품목군명"@ko ; rdfs:range xsd:string .
+pr:contractPrice a owl:DatatypeProperty ; rdfs:label "계약 단가(원)"@ko ; rdfs:range xsd:decimal .
+pr:validTo a owl:DatatypeProperty ; rdfs:label "계약 유효 종료일"@ko ; rdfs:range xsd:date .
+pr:quoteAmount a owl:DatatypeProperty ; rdfs:label "견적 금액(원)"@ko ; rdfs:range xsd:decimal .
+pr:fiscalQuarter a owl:DatatypeProperty ; rdfs:label "회계 분기"@ko ; rdfs:range xsd:string .
+pr:budgetAmount a owl:DatatypeProperty ; rdfs:label "분기 예산(원)"@ko ; rdfs:range xsd:decimal .
+pr:usedAmount a owl:DatatypeProperty ; rdfs:label "분기 기집행액(원)"@ko ; rdfs:range xsd:decimal .
+pr:dueDate a owl:DatatypeProperty ; rdfs:label "납기일"@ko ; rdfs:range xsd:date .
+pr:receiptDate a owl:DatatypeProperty ; rdfs:label "입고일"@ko ; rdfs:range xsd:date .
+pr:deptName a owl:DatatypeProperty ; rdfs:label "부서명"@ko ; rdfs:range xsd:string .
+pr:ruleText a owl:DatatypeProperty ; rdfs:label "규정 내용"@ko ; rdfs:range xsd:string .
+pr:codeValue a owl:DatatypeProperty ; rdfs:label "코드"@ko ; rdfs:range xsd:string .
+
+########## 파생 지표 (3.3.2절) ##########
+pr:estimatedAmount a owl:DatatypeProperty ; rdfs:label "추정 금액(원)"@ko ;
+    rdfs:comment "요청 품목의 수량 × 요청 단가 합계."@ko .
+pr:priceOverContractPct a owl:DatatypeProperty ; rdfs:label "계약 단가 대비 초과율(%)"@ko ;
+    rdfs:comment "(요청 단가 − 유효 계약 단가) ÷ 유효 계약 단가 × 100. 유효 계약이 없으면 계산하지 않는다."@ko .
+pr:lateDeliveries90d a owl:DatatypeProperty ; rdfs:label "최근 90일 납기 지연 횟수"@ko ;
+    rdfs:comment "요청일 이전 90일 동안 해당 공급업체의 입고일이 납기일보다 늦은 발주 건수."@ko .
+pr:budgetRemaining a owl:DatatypeProperty ; rdfs:label "분기 예산 잔액(원)"@ko ;
+    rdfs:comment "분기 예산 − 분기 기집행액."@ko .
+pr:quoteCount a owl:DatatypeProperty ; rdfs:label "견적 건수"@ko ;
+    rdfs:comment "해당 요청에 첨부된 서로 다른 공급업체 견적의 수."@ko .
+pr:daysToQuarterEnd a owl:DatatypeProperty ; rdfs:label "분기 종료까지 남은 일수"@ko .
+
+########## 코드값의 의미 ##########
+pr:STS_01 a pr:CodeValue ; pr:codeOf pr:status ; pr:codeValue "01" ; rdfs:label "작성 중"@ko .
+pr:STS_02 a pr:CodeValue ; pr:codeOf pr:status ; pr:codeValue "02" ; rdfs:label "제출됨, 구매 검토 대기"@ko .
+pr:STS_03 a pr:CodeValue ; pr:codeOf pr:status ; pr:codeValue "03" ; rdfs:label "구매 검토 중"@ko .
+pr:GRD_A a pr:CodeValue ; pr:codeOf pr:vendorGrade ; pr:codeValue "A" ; rdfs:label "A등급: 최근 연간 평가 우수"@ko .
+pr:GRD_B a pr:CodeValue ; pr:codeOf pr:vendorGrade ; pr:codeValue "B" ; rdfs:label "B등급: 최근 연간 평가 보통"@ko .
+pr:GRD_C a pr:CodeValue ; pr:codeOf pr:vendorGrade ; pr:codeValue "C" ; rdfs:label "C등급: 최근 연간 평가 미흡"@ko .
+pr:GRD_X a pr:CodeValue ; pr:codeOf pr:vendorGrade ; pr:codeValue "X" ; rdfs:label "X: 거래 정지"@ko .
+pr:URG_Y a pr:CodeValue ; pr:codeOf pr:urgent ; pr:codeValue "Y" ; rdfs:label "긴급 요청"@ko .
+pr:URG_N a pr:CodeValue ; pr:codeOf pr:urgent ; pr:codeValue "N" ; rdfs:label "일반 요청"@ko .
+
+########## 명시 규정 (3.2.2절) ##########
+pr:R1 a pr:PurchasingRule ; rdfs:label "R1"@ko ;
+    pr:ruleText "등록되지 않았거나 거래 정지(X등급)된 공급업체에 대한 요청은 반려한다."@ko .
+pr:R2 a pr:PurchasingRule ; rdfs:label "R2"@ko ;
+    pr:ruleText "추정 금액이 요청 부서의 분기 예산 잔액을 초과하면 반려한다."@ko .
+pr:R3 a pr:PurchasingRule ; rdfs:label "R3"@ko ;
+    pr:ruleText "추정 금액이 2천만 원을 초과하면 서로 다른 공급업체의 견적이 2건 이상 있어야 한다. 미충족 시 추가 견적을 요청한다."@ko .
+pr:R4 a pr:PurchasingRule ; rdfs:label "R4"@ko ;
+    pr:ruleText "요청 단가가 유효 계약 단가보다 10% 이상 높으면 상위 결재로 이관한다."@ko .
+pr:R5 a pr:PurchasingRule ; rdfs:label "R5"@ko ;
+    pr:ruleText "추정 금액이 1억 원을 초과하면 상위 결재로 이관한다."@ko .
