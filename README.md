@@ -27,9 +27,9 @@ pip install sentence-transformers
 # 1) 가상 데이터 생성 (data/erp.sqlite, data/gold.csv)
 python scripts/generate_data.py
 
-# 2) API 키 설정 (config.yaml의 llm.provider에 맞게)
-export ANTHROPIC_API_KEY=...        # provider: anthropic
-# export OPENAI_API_KEY=...         # provider: openai
+# 2) API 키 설정: .env.example을 복사해 .env를 만들고 키를 넣는다 (config.yaml의 llm.provider에 맞는 키)
+cp .env.example .env               # Windows: copy .env.example .env
+#    .env는 실행할 때 자동으로 읽힌다. Git에 올라가지 않도록 .gitignore에 들어 있다.
 
 # 3) 4장 시연: 조건 E(시드 0)로 500건 전체 실행 → results/demo/demo_report.md
 #    사례는 실행 기록에서 미리 정한 선정 기준(demo.py)에 따라 자동으로 골라진다
@@ -52,6 +52,7 @@ python -m pytest -q tests
 
 ## 주의
 
+- API 키는 `.env`로만 관리하고, 코드나 config.yaml에는 적지 않는다. 결과나 코드를 공유할 때 `.env`는 빼야 한다.
 - `--mock`(MockLLM)은 소프트웨어 점검용 모의 판단기다. 출력은 연구 결과가 아니며, 시연 보고서 맨 위에 경고가 붙는다.
 - 숨은 규칙 H1~H6은 AI에게 어떤 형태로도 전달되지 않는다. AI가 보는 것은 명시 규정, 원천 또는 의미 맥락, 검색된 판단 기록뿐이다. 판단 기록의 `_gold_rule` 필드는 평가용이며 프롬프트에 들어가지 않는다.
 - H6은 평가 전용 규칙이라 연중 마지막 약 40% 구간(8월 6일 이후)에만 등장한다.

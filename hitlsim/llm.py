@@ -54,18 +54,44 @@ class OpenAILLM(BaseLLM):
         self.model = model
         self.name = f"openai:{model}"
 
+    # 일부 최신 모델(추론형)은 temperature를 바꿀 수 없고 max_tokens 대신 max_completion_tokens를 쓴다.
+    # 그런 모델이면 자동으로 맞추고, temperature_ignored=True를 실행 보고서에 남긴다.
+    supports_temperature = True
+    token_param = "max_completion_tokens"
+    temperature_ignored = False
+
     def complete(self, system, user, temperature, max_tokens, meta=None):
-        for attempt in range(5):
+        import openai
+        budget = max_tokens
+        for attempt in range(8):
+            kwargs = dict(model=self.model,
+                          messages=[{"role": "system", "content": system}, {"role": "user", "content": user}])
+            kwargs[self.token_param] = budget
+            if self.supports_temperature:
+                kwargs["temperature"] = temperature
             try:
-                r = self.client.chat.completions.create(
-                    model=self.model, temperature=temperature, max_tokens=max_tokens,
-                    messages=[{"role": "system", "content": system}, {"role": "user", "content": user}])
-                u = r.usage
-                return r.choices[0].message.content, Usage(u.prompt_tokens, u.completion_tokens)
-            except Exception:
-                if attempt == 4:
-                    raise
-                time.sleep(2 ** attempt)
+                r = self.client.chat.completions.create(**kwargs)
+            except openai.BadRequestError as e:
+                msg = str(e)
+                if "temperature" in msg and self.supports_temperature:
+                    self.supports_temperature = False
+                    self.temperature_ignored = True
+                    continue
+                if self.token_param in msg and self.token_param == "max_completion_tokens":
+                    self.token_param = "max_tokens"
+                    continue
+                raise
+            except (openai.RateLimitError, openai.APIConnectionError, openai.APITimeoutError, openai.InternalServerError):
+                time.sleep(min(60, 2 ** attempt))
+                continue
+            choice = r.choices[0]
+            text = choice.message.content or ""
+            if not text and choice.finish_reason == "length" and budget < max_tokens * 8:
+                budget *= 2   # 추론에 토큰을 다 써서 답이 비면 예산을 늘려 다시 요청
+                continue
+            u = r.usage
+            return text, Usage(u.prompt_tokens, u.completion_tokens)
+        raise RuntimeError("OpenAI 호출이 반복해서 실패했습니다")
 
 
 class MockLLM(BaseLLM):

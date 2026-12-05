@@ -45,7 +45,10 @@ def run_demo(data: ErpData, cfg: dict, llm: BaseLLM, limit: int, out_dir: str | 
     L.append(f"- 모델: {llm.name}")
     L.append(f"- 실험 조건: E (명시 규정 + 의미 레이어 + 구조화 판단 근거 F3)")
     L.append(f"- 처리한 구매요청: {len(df)}건 (전체 {len(data.request_ids())}건), 난수 시드 {seed}")
-    L.append(f"- 검색 방식: {res['store'].emb.kind}, top-k {cfg['retrieval']['top_k']}\n")
+    L.append(f"- 검색 방식: {res['store'].emb.kind}, top-k {cfg['retrieval']['top_k']}")
+    if getattr(llm, "temperature_ignored", False):
+        L.append("- 주의: 이 모델은 temperature 설정을 지원하지 않아 기본값으로 생성했다 (결정 생성 온도 0 설정이 적용되지 않음)")
+    L.append("")
 
     # 사례 1: 명시 규정 건 (DO1)
     c1 = df[(df.gold_rule.fillna("").str.startswith("R")) & (df.route == "review")]

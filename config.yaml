@@ -14,16 +14,17 @@ data:
 llm:
   # provider: anthropic | openai | mock
   # mock은 소프트웨어 동작 확인용이다. mock 결과는 논문에 쓰면 안 된다.
-  provider: anthropic
-  model: claude-opus-5-5          # 주 실험 모델
-  secondary_model: claude-sonnet-5-5  # 일반화 확인용
+  provider: openai
+  model: gpt-6.2-sol               # 주 실험 모델 (온도 설정 미지원 → 기본값 사용)
+  secondary_model: null             # 일반화 확인용 (미정)
   temperature_decision: 0.0
   temperature_sampling: 0.7
   max_tokens: 1200
 
 retrieval:
   # embedding: sentence-transformers | tfidf
-  embedding: sentence-transformers
+  # 4장 시연을 TF-IDF로 실행했으므로 5장 실험도 같은 방식으로 맞춘다
+  embedding: tfidf
   st_model: paraphrase-multilingual-MiniLM-L12-v2
   top_k: 5
   prioritize_corrected: true

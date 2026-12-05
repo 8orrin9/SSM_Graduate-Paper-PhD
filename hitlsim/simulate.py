@@ -18,8 +18,11 @@ from .semantic_layer import SemanticLayer
 from .store import ErpData
 from .traces import TraceStore, build_trace, maybe_omit
 
-VALUE_KEYS = [("견적", "quote_count"), ("초과율", "price_over_pct"), ("예산", "budget_remaining"),
-              ("지연", "late_90d"), ("금액", "amount")]
+# DO4 인용 값 검증: 현재 요청의 지표 이름과 정확히 대응하는 값만 비교한다.
+# 다른 요청·기록의 값(PR-..., T-...), AI가 계산한 파생 값(합산, 초과액, 상한, 기준)은 제외한다.
+VALUE_LABELS = {"추정 금액": "amount", "견적 건수": "quote_count", "계약 단가 대비 초과율": "price_over_pct",
+                "분기 예산 잔액": "budget_remaining", "납기 지연 횟수": "late_90d"}
+EXCLUDE = re.compile(r"PR-\d|T-\d|직전|이전|합산|상한|기준|초과액")
 
 
 def _num(v) -> float | None:
@@ -30,18 +33,20 @@ def _num(v) -> float | None:
 
 
 def value_accuracy(cited: dict, f: dict) -> tuple[int, int]:
-    """AI가 인용한 데이터 값 중 확인 가능한 것의 (일치 수, 확인 수)."""
+    """AI가 인용한 현재 요청의 지표 값 중 (일치 수, 확인 수)."""
     ok = n = 0
     for name, val in (cited or {}).items():
-        key = next((k for kw, k in VALUE_KEYS if kw in str(name)), None)
+        name = str(name)
+        if EXCLUDE.search(name):
+            continue
+        base = re.sub(r"\s*\(.*?\)\s*$", "", name).strip()
+        key = next((k for lab, k in VALUE_LABELS.items() if base == lab or base.endswith(lab)), None)
         if key is None or f.get(key) is None:
             continue
         x = _num(val)
         if x is None:
             continue
         truth = float(f[key])
-        if key == "amount" and "예산" in str(name):
-            continue
         n += 1
         if abs(x - truth) <= max(0.5, abs(truth) * 0.01):
             ok += 1
