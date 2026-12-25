@@ -1,7 +1,7 @@
 """hold-out 평가 (revision): 판단 기록을 고정하고, 처음 보는 새 요청에서 판단 기록의 효과를 잰다.
 
 1) 새 요청 생성:   python scripts/generate_data.py --holdout
-2) 주 실험(results/experiment)의 판단 기록을 그대로 쓴다. 각 조건·시드의 *_traces.json이 있어야 한다.
+2) 주 실험(results/experiment)과 추가 조건(results/revision)의 판단 기록을 그대로 쓴다. 각 조건·시드의 *_traces.json이 있어야 한다.
 3) 실행:          python scripts/run_holdout.py [--conditions B C D E] [--seeds 0 1 2]
 
 - 기록 저장소는 고정한다. hold-out 요청을 처리하는 동안 새 기록을 더하지 않는다.
@@ -27,10 +27,11 @@ from hitlsim.store import ErpData  # noqa: E402
 from hitlsim.traces import Trace, TraceStore  # noqa: E402
 
 
-def load_store(cfg: dict, condition: str, seed: int, traces_dir: Path, gold: pd.DataFrame) -> TraceStore:
-    path = traces_dir / f"{condition}_s{seed}_traces.json"
-    if not path.exists():
-        raise SystemExit(f"{path}가 없습니다. 먼저 주 실험(run_experiment.py)으로 조건 {condition}을 실행하세요.")
+def load_store(cfg: dict, condition: str, seed: int, traces_dirs: list, gold: pd.DataFrame) -> TraceStore:
+    name = f"{condition}_s{seed}_traces.json"
+    path = next((Path(d) / name for d in traces_dirs if (Path(d) / name).exists()), None)
+    if path is None:
+        raise SystemExit(f"{name}이 {traces_dirs}에 없습니다. 먼저 run_experiment.py로 조건 {condition}을 실행하세요.")
     rule_of = dict(zip(gold.PR_NO, gold.gold_rule.where(gold.gold_rule.notna(), None)))
     r = cfg["retrieval"]
     store = TraceStore(COND_FMT[condition], r["embedding"], r["st_model"], r["top_k"], r["prioritize_corrected"],
@@ -47,7 +48,8 @@ def main():
     ap.add_argument("--config", default=None)
     ap.add_argument("--data", default=str(ROOT / "data" / "holdout.sqlite"))
     ap.add_argument("--gold", default=str(ROOT / "data" / "gold.csv"), help="주 실험 요청의 정답 (기록의 규칙 확인용)")
-    ap.add_argument("--traces-dir", default=str(ROOT / "results" / "experiment"))
+    ap.add_argument("--traces-dir", nargs="+",
+                    default=[str(ROOT / "results" / "experiment"), str(ROOT / "results" / "revision")])
     ap.add_argument("--conditions", nargs="+", default=["B", "C", "D", "E"])
     ap.add_argument("--seeds", nargs="+", type=int, default=[0, 1, 2])
     ap.add_argument("--limit", type=int, default=None)
@@ -67,7 +69,7 @@ def main():
     rows = []
     for seed in args.seeds:
         for c in args.conditions:
-            store = load_store(cfg, c, seed, Path(args.traces_dir), gold) if COND_FMT[c] else None
+            store = load_store(cfg, c, seed, args.traces_dir, gold) if COND_FMT[c] else None
             eng = Engine(make_llm(cfg, seed=seed), sem, cfg)
             for i, pr in enumerate(ids, 1):
                 f = data.facts(pr)
