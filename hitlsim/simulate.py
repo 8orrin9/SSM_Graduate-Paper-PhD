@@ -11,9 +11,9 @@ import numpy as np
 import pandas as pd
 
 from .autonomy import AutonomyManager, Outcome
-from .engine import COND_FMT, Engine
+from .engine import COND_FMT, ENTITY_RETRIEVAL, RAW_CONDS, Engine
 from .llm import BaseLLM
-from .rules import is_critical_error, oracle
+from .rules import OracleResult, explicit_only, is_critical_error, oracle
 from .semantic_layer import SemanticLayer
 from .store import ErpData
 from .traces import TraceStore, build_trace, maybe_omit
@@ -58,11 +58,15 @@ def run_condition(data: ErpData, cfg: dict, llm: BaseLLM, condition: str, seed: 
     sem = SemanticLayer(data)
     eng = Engine(llm, sem, cfg)
     r = cfg["retrieval"]
-    store = TraceStore(COND_FMT[condition], r["embedding"], r["st_model"], r["top_k"], r["prioritize_corrected"]) \
+    store = TraceStore(COND_FMT[condition], r["embedding"], r["st_model"], r["top_k"], r["prioritize_corrected"],
+                       entity_filter=condition in ENTITY_RETRIEVAL) \
         if COND_FMT[condition] else None
     am = AutonomyManager(cfg, seed=seed)
     rng = random.Random(seed + 7)
     omit_rate = cfg["reviewer"]["rationale_omission_rate"]
+    # 검토자 오류(revision): AI 제안이 틀렸는데 검토자가 놓치고 그대로 승인할 확률
+    miss_rate = cfg["reviewer"].get("decision_miss_rate", 0.0)
+    raw_keys = condition in RAW_CONDS
 
     ids = data.request_ids()[: limit or None]
     rows, details = [], []
@@ -87,15 +91,22 @@ def run_condition(data: ErpData, cfg: dict, llm: BaseLLM, condition: str, seed: 
         critical = is_critical_error(p.decision, gold.decision)
         audited = False
         trace_id = None
+        reviewer_missed = False
         if route == "review" or (route == "auto" and (audited := am.audit())):
             src = "review" if route == "review" else "audit"
+            # 검토자가 AI의 오류를 놓치면, 검토자가 본 '정답'은 AI 제안이고 기록도 그 판단으로 남는다
+            reviewer_missed = (not correct) and miss_rate > 0 and rng.random() < miss_rate
+            seen = gold
+            if reviewer_missed:
+                dec, rule = explicit_only(f)
+                seen = OracleResult(p.decision, rule if dec == p.decision else None, evidence=gold.evidence)
             if store is not None:
-                t = build_trace(store.next_id(), store.fmt, f, p.decision, gold, sem.entity_keys(pr),
+                t = build_trace(store.next_id(), store.fmt, f, p.decision, seen, sem.entity_keys(pr, raw=raw_keys),
                                 omit_rationale=maybe_omit(omit_rate, rng))
                 store.add(t)
                 trace_id = t.trace_id
-            am.record(Outcome(correct, critical, src), step)
-            final = gold.decision
+            am.record(Outcome(correct or reviewer_missed, critical and not reviewer_missed, src), step)
+            final = seen.decision
         else:
             final = p.decision
 
@@ -112,7 +123,8 @@ def run_condition(data: ErpData, cfg: dict, llm: BaseLLM, condition: str, seed: 
         row = dict(step=step, PR_NO=pr, condition=condition, seed=seed, level=level_before, route=route,
                    audited=audited, ai_decision=p.decision, gold_decision=gold.decision, gold_rule=gold.deciding_rule,
                    hidden=gold.hidden, correct=correct, critical=critical, final_decision=final,
-                   undetected_error=(route == "auto" and not audited and not correct),
+                   undetected_error=(route == "auto" and not audited and not correct) or reviewer_missed,
+                   reviewer_missed=reviewer_missed,
                    agreement=p.agreement, n_retrieved=len(p.retrieved), n_cited=len(p.cited_traces),
                    n_valid_cited=len(valid_cites), rule_cite_ok=rule_ok, faithful=faithful,
                    value_ok=v_ok, value_n=v_n, parse_error=p.parse_error, trace_id=trace_id,

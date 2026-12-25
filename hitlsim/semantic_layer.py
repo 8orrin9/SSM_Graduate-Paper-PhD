@@ -211,8 +211,14 @@ class SemanticLayer:
     def explicit_rules_text(self) -> str:
         return "\n".join(f"- {k}: {v}" for k, v in self.onto.rules.items())
 
-    def entity_keys(self, pr: str) -> dict:
-        """판단 기록의 엔티티 연결과 엔티티 기반 검색에 쓰는 식별자."""
+    def entity_keys(self, pr: str, raw: bool = False) -> dict:
+        """판단 기록의 엔티티 연결과 엔티티 기반 검색에 쓰는 식별자.
+
+        raw=True(조건 F)면 의미 레이어 식별자 대신 원천 테이블의 컬럼=코드 값으로 연결한다.
+        """
         f = self.data.facts(pr)
+        if raw:
+            return {"vendor": f"VND_CD={f['vendor']}", "itemGroup": f"ITM_GRP_CD={f['item_group']}",
+                    "dept": f"DEPT_CD={f['dept']}", "item": f"ITM_CD={f['item']}"}
         return {"vendor": f"vendor:{f['vendor']}", "itemGroup": f"itemGroup:{f['item_group']}",
                 "dept": f"dept:{f['dept']}", "item": f"item:{f['item']}"}

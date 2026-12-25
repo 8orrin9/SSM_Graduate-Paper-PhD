@@ -82,3 +82,25 @@ python -m pytest -q tests
 - `*_traces.json`: 축적된 판단 기록
 - `*_events.json`: 자율성 단계 승급·강등 기록
 - `*_summary.json`, `summary_all.csv`: 요약 지표
+## 디펜스 수정 실험 (revision)
+
+심사 피드백을 반영해 추가한 실험이다. 기존 조건 A~E의 코드와 결과는 그대로이고, 아래 조건과 스크립트만 더했다.
+
+| 실험 | 조건 | 무엇을 가리나 |
+|---|---|---|
+| 정적 맥락의 기여 | F = 원천 맥락 + F3 (엔티티는 `VND_CD=...` 같은 원본 코드로 연결) | E와 비교해 의미 레이어가 따로 기여한 정도 |
+| 정보량과 형식 분리 | Dplus = F3와 같은 정보를 자유 서술로(F2+), 텍스트 검색 / Eminus = F3, 텍스트 검색 | D → Dplus(정보량) → Eminus(형식) → E(검색 방식) |
+| 검토자 오류 | E, `--reviewer-error 0.05/0.10/0.20` (AI 오류를 놓치는 확률과 근거를 비우는 확률) | 검토가 완벽하지 않을 때의 성능 |
+| hold-out | 500건의 판단 기록을 고정하고 새 요청 200건(PR-1001~, 마스터 동일)에 적용 | 처음 보는 요청에서의 효과 |
+
+```bash
+# 1) 추가 조건 (주 실험과 같은 폴더에 저장)
+python scripts/run_experiment.py --conditions F Dplus Eminus
+# 2) 검토자 오류
+python scripts/run_experiment.py --conditions E --repeats 1 --reviewer-error 0.05 --out results/reviewer_error/r05
+python scripts/run_experiment.py --conditions E --repeats 1 --reviewer-error 0.10 --out results/reviewer_error/r10
+python scripts/run_experiment.py --conditions E --repeats 1 --reviewer-error 0.20 --out results/reviewer_error/r20
+# 3) hold-out (results/experiment의 *_traces.json을 씀)
+python scripts/generate_data.py --holdout
+python scripts/run_holdout.py --conditions B C D E F Dplus Eminus
+```

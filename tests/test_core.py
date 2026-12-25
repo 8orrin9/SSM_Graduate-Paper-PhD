@@ -89,3 +89,30 @@ def test_pipeline_mock_runs(small):
         assert len(r["rows"]) == 120
         assert r["is_mock"]
     assert r["traces"] and "_gold_rule" not in r["traces"][0]
+
+
+def test_revision_conditions_mock_runs(small):
+    """revision 조건(F, Dplus, Eminus)과 검토자 오류가 돌아가고, 기록 형태와 검색 방식이 의도대로인지."""
+    cfg, data, _ = small
+    r = run_condition(data, cfg, MockLLM(0), "F", seed=0, verbose=False)
+    assert r["store"].fmt == "F3" and r["store"].entity_filter
+    assert any(e.startswith(("VND_CD=", "ITM_GRP_CD=", "DEPT_CD=")) for t in r["store"].traces for e in t.entities)
+    r = run_condition(data, cfg, MockLLM(0), "Dplus", seed=0, verbose=False)
+    t = next(t for t in r["store"].traces if t._gold_rule and t._gold_rule.startswith("H"))
+    assert t.note and t.criterion is None and not t.entities and "적용한다" in t.note
+    r = run_condition(data, cfg, MockLLM(0), "Eminus", seed=0, verbose=False)
+    assert r["store"].fmt == "F3" and not r["store"].entity_filter
+    c2 = {**cfg, "reviewer": {"rationale_omission_rate": 0.2, "decision_miss_rate": 0.2}}
+    r = run_condition(data, c2, MockLLM(0), "E", seed=0, verbose=False)
+    assert r["rows"].reviewer_missed.any()
+    assert (r["rows"][r["rows"].reviewer_missed].undetected_error).all()
+
+
+def test_holdout_masters_same():
+    cfg = load_config()
+    cfg["data"]["n_requests"] = 60
+    main, _ = Generator(cfg).generate()
+    ho, gold = Generator(cfg, request_seed=2027, pr_start=1001).generate()
+    for t in ["VND_MST", "ITM_MST", "CTR_PRC", "PO_HIST", "BDG"]:
+        assert main.t(t).equals(ho.t(t))
+    assert gold.PR_NO.iloc[0] == "PR-1001"

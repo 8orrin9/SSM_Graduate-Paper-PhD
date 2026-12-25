@@ -102,8 +102,8 @@ class MockLLM(BaseLLM):
     """
     name = "mock"
     is_mock = True
-    ADOPT = {"F1": 0.35, "F2": 0.6, "F3": 0.9}
-    WRONG_ADOPT = {"F1": 0.2, "F2": 0.1, "F3": 0.03}
+    ADOPT = {"F1": 0.35, "F2": 0.6, "F2+": 0.8, "F3": 0.9}
+    WRONG_ADOPT = {"F1": 0.2, "F2": 0.1, "F2+": 0.05, "F3": 0.03}
 
     def __init__(self, seed: int = 0):
         self.rng = random.Random(seed)
@@ -116,7 +116,7 @@ class MockLLM(BaseLLM):
         fmt = meta.get("fmt")
         g = oracle(f)
         explicit, _ = explicit_only(f)   # 숨은 규칙을 모르는 판단
-        noise = 0.15 if cond == "A" else 0.04
+        noise = 0.15 if cond in ("A", "F") else 0.04
         decision = explicit if self.rng.random() > noise else self.rng.choice(DECISIONS)
         cited = []
         for t in traces:

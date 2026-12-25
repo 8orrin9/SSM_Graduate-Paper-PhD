@@ -1,5 +1,8 @@
 """5장 평가 실험: python scripts/run_experiment.py [--conditions A B C D E] [--repeats 3] [--mock]
 
+revision 조건: --conditions F Dplus Eminus
+검토자 오류 실험: --conditions E --reviewer-error 0.05 --out results/reviewer_error/r05
+
 조건마다 반복 실행하고 results/experiment/ 아래에 요청별 기록, 단계 전환, 판단 기록, 요약을 저장한다.
 반복 간에는 데이터는 같고 LLM 표본 추출과 감사 표본의 난수만 다르다.
 """
@@ -28,8 +31,13 @@ def main():
     ap.add_argument("--model", choices=["model", "secondary_model"], default="model")
     ap.add_argument("--out", default=str(ROOT / "results" / "experiment"))
     ap.add_argument("--mock", action="store_true")
+    ap.add_argument("--reviewer-error", type=float, default=None,
+                    help="검토자 오류율: AI 오류를 놓칠 확률과 근거를 비울 확률을 모두 이 값으로 둔다")
     args = ap.parse_args()
     cfg = load_config(args.config)
+    if args.reviewer_error is not None:
+        cfg["reviewer"]["decision_miss_rate"] = args.reviewer_error
+        cfg["reviewer"]["rationale_omission_rate"] = args.reviewer_error
     if args.mock:
         cfg["llm"]["provider"] = "mock"
     conds = args.conditions or cfg["experiment"]["conditions"]
