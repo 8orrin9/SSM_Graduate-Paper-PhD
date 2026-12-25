@@ -73,8 +73,12 @@ class Req:
 
 
 class Generator:
-    def __init__(self, cfg: dict):
+    def __init__(self, cfg: dict, request_seed: int | None = None, pr_start: int = 1):
+        """request_seed: 마스터는 cfg 시드로 같게 만들고, 요청만 다른 시드로 만든다(hold-out 평가용).
+        pr_start: 요청 번호 시작값 (hold-out은 PR-1001부터)."""
         self.cfg = cfg
+        self.request_seed = request_seed
+        self.pr_start = pr_start
         self.rng = np.random.default_rng(cfg["seed"])
         self.fy = cfg["data"]["fiscal_year"]
         self.start = date(self.fy, 1, 1)
@@ -385,10 +389,9 @@ class Generator:
         raise RuntimeError("분할 요청 쌍 생성 실패")
 
     # ---------------- 조립 ----------------
-    @staticmethod
-    def _to_tables(masters: dict, reqs: list[Req]) -> ErpData:
+    def _to_tables(self, masters: dict, reqs: list[Req]) -> ErpData:
         reqs = sorted(reqs, key=lambda r: (r.req_dt, r.tid))
-        pr_of = {r.tid: f"PR-{i + 1:04d}" for i, r in enumerate(reqs)}
+        pr_of = {r.tid: f"PR-{i + self.pr_start:04d}" for i, r in enumerate(reqs)}
         hdr, itm, qt = [], [], []
         for r in reqs:
             pr = pr_of[r.tid]
@@ -407,6 +410,8 @@ class Generator:
 
     def generate(self, max_passes: int = 40) -> tuple[ErpData, pd.DataFrame]:
         masters = self.build_masters()
+        if self.request_seed is not None:
+            self.rng = np.random.default_rng(self.request_seed)
         n = self.cfg["data"]["n_requests"]
         late_start = date(self.fy, 8, 6)  # 연중 마지막 약 40%: H6(평가 전용) 등장 구간
 

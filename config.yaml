@@ -48,6 +48,8 @@ autonomy:
 reviewer:
   # 정답 검토자의 근거 누락 확률 (민감도 분석용, 기본 0)
   rationale_omission_rate: 0.0
+  # 검토자가 AI의 틀린 제안을 놓치고 그대로 승인할 확률 (revision: 검토자 오류 실험, 기본 0)
+  decision_miss_rate: 0.0
 
 experiment:
   conditions: [A, B, C, D, E]

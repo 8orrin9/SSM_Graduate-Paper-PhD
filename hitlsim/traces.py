@@ -4,6 +4,7 @@
   F1 결과만          요청, AI 제안, 최종 결정
   F2 결과+자유 서술   F1 + 현장 메모 수준의 자유 서술 근거
   F3 구조화 근거      Toulmin/QOC 구조의 전체 필드 + 의미 레이어 엔티티 연결
+  F2+ 정보량 보강 서술  F3와 같은 내용(기준, 적용 조건, 근거 값, 관련 엔티티)을 칸 없이 자유 서술로 (revision 조건 Dplus)
 
 각 기록의 _gold_rule 필드는 평가용 정답(어떤 규칙이 결정을 이끌었는지)이며 AI에게 절대 보여주지 않는다.
 """
@@ -40,7 +41,7 @@ class Trace:
         head = f"기록 {self.trace_id} | 요청 {self.request} | {self.case_text} | AI 제안: {self.ai_proposal} | 최종 결정: {self.final_decision} ({self.review_type})"
         if self.fmt == "F1":
             return head
-        if self.fmt == "F2":
+        if self.fmt in ("F2", "F2+"):
             return head + (f" | 검토자 메모: \"{self.note}\"" if self.note else "")
         body = {
             "review_type": self.review_type,
@@ -105,6 +106,26 @@ def build_trace(trace_id: str, fmt: str, f: dict, ai_proposal: str, gold: Oracle
         t.entities = [entities["vendor"], entities["itemGroup"]]
         t.applies_when = None
     t.evidence = gold.evidence
+    if fmt == "F2+":
+        return _flatten(t)
+    return t
+
+
+def _flatten(t: Trace) -> Trace:
+    """F3 필드를 같은 정보량의 자유 서술 메모로 바꾼다 (형식만 다르고 정보량은 F3와 같다)."""
+    parts = [t.criterion or ""]
+    if t.overrides_rule:
+        parts.append(f"이 기준 때문에 {', '.join(t.overrides_rule)} 규정은 적용하지 않았다")
+    if t.applies_when:
+        parts.append(f"{t.applies_when} 이 기준을 적용한다")
+    if t.entities:
+        parts.append(f"관련 대상은 {', '.join(t.entities)}이다")
+    if t.evidence:
+        vals = ", ".join(f"{k} {v:,}" if isinstance(v, int) else f"{k} {v}" for k, v in t.evidence.items())
+        parts.append(f"이번 요청의 값은 {vals}였다")
+    t.note = ". ".join(x for x in parts if x) + "."
+    t.criterion = t.rationale_type = t.applies_when = t.evidence = None
+    t.overrides_rule, t.entities = [], []
     return t
 
 
@@ -140,8 +161,10 @@ class _Embedder:
 
 class TraceStore:
     def __init__(self, fmt: str | None, embedding: str = "tfidf", st_model: str = "",
-                 top_k: int = 5, prioritize_corrected: bool = True):
+                 top_k: int = 5, prioritize_corrected: bool = True, entity_filter: bool | None = None):
         self.fmt = fmt
+        # 엔티티 기반 검색: 기본은 F3일 때만 (조건 E). 조건 Eminus는 F3이지만 끔
+        self.entity_filter = (fmt == "F3") if entity_filter is None else entity_filter
         self.traces: list[Trace] = []
         self.top_k = top_k
         self.prioritize_corrected = prioritize_corrected
@@ -160,7 +183,7 @@ class TraceStore:
             return []
         q = case_text(f)
         pool = self.traces
-        if self.fmt == "F3":
+        if self.entity_filter:
             keys = set(entities.values())
             linked = [t for t in pool if keys & set(t.entities)]
             ranked = self._rank(q, linked)

@@ -6,6 +6,11 @@
   C  B + 판단 기록 F1(결과만)
   D  B + 판단 기록 F2(결과 + 자유 서술)
   E  B + 판단 기록 F3(구조화 근거)
+
+디펜스 수정(revision) 추가 조건:
+  F       A + 판단 기록 F3. 정적 맥락 없이 구조화 근거만 준다. 엔티티는 원본 코드(VND_CD=...)로 연결
+  Dplus   B + 판단 기록 F2+(F3와 같은 정보를 자유 서술로). 검색은 텍스트 유사도만
+  Eminus  B + 판단 기록 F3. 검색은 엔티티 필터 없이 텍스트 유사도만
 """
 from __future__ import annotations
 
@@ -19,7 +24,10 @@ from .rules import DECISIONS, EXPLICIT_RULES
 from .semantic_layer import SemanticLayer
 from .traces import Trace, TraceStore
 
-COND_FMT = {"A": None, "B": None, "C": "F1", "D": "F2", "E": "F3"}
+COND_FMT = {"A": None, "B": None, "C": "F1", "D": "F2", "E": "F3",
+            "F": "F3", "Dplus": "F2+", "Eminus": "F3"}
+RAW_CONDS = {"A", "F"}            # 원천 맥락(의미 레이어 없음)
+ENTITY_RETRIEVAL = {"E", "F"}     # 엔티티 기반 검색(같은 엔티티의 기록을 먼저 고름)
 
 SYSTEM = """당신은 가상 제조기업의 구매 담당 AI다. 현업 부서의 구매요청을 검토해 다음 네 가지 결정 중 하나를 제안한다: 승인, 반려, 추가 견적 요청, 상위 결재 이관. 당신의 제안은 구매 담당자가 검토한다.
 
@@ -88,7 +96,7 @@ class Engine:
         self.system = SYSTEM.format(rules="\n".join(f"- {k}: {v}" for k, v in EXPLICIT_RULES.items()))
 
     def build_user(self, pr: str, condition: str, traces: list[Trace]) -> str:
-        ctx = self.sem.raw_context(pr) if condition == "A" else self.sem.semantic_context(pr)
+        ctx = self.sem.raw_context(pr) if condition in RAW_CONDS else self.sem.semantic_context(pr)
         tr = "\n".join(t.for_prompt() for t in traces) if traces else "(제공되지 않음)" if COND_FMT[condition] is None else "(검색된 기록 없음)"
         return USER.format(context=ctx, traces=tr)
 
@@ -104,7 +112,8 @@ class Engine:
 
     def propose(self, pr: str, condition: str, store: TraceStore | None, need_agreement: bool) -> Proposal:
         f = self.sem.data.facts(pr)
-        traces = store.retrieve(f, self.sem.entity_keys(pr)) if (store and COND_FMT[condition]) else []
+        traces = store.retrieve(f, self.sem.entity_keys(pr, raw=condition in RAW_CONDS)) \
+            if (store and COND_FMT[condition]) else []
         user = self.build_user(pr, condition, traces)
         meta = {"facts": f, "condition": condition, "traces": traces, "fmt": COND_FMT[condition]}
         lc = self.cfg["llm"]
