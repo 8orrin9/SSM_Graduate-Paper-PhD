@@ -94,13 +94,13 @@ python -m pytest -q tests
 | hold-out | 500건의 판단 기록을 고정하고 새 요청 200건(PR-1001~, 마스터 동일)에 적용 | 처음 보는 요청에서의 효과 |
 
 ```bash
-# 1) 추가 조건 (주 실험과 같은 폴더에 저장)
-python scripts/run_experiment.py --conditions F Dplus Eminus
+# 1) 추가 조건 (주 실험 결과를 덮어쓰지 않도록 다른 폴더에 저장)
+python scripts/run_experiment.py --conditions F Dplus Eminus --out results/revision
 # 2) 검토자 오류
 python scripts/run_experiment.py --conditions E --repeats 1 --reviewer-error 0.05 --out results/reviewer_error/r05
 python scripts/run_experiment.py --conditions E --repeats 1 --reviewer-error 0.10 --out results/reviewer_error/r10
 python scripts/run_experiment.py --conditions E --repeats 1 --reviewer-error 0.20 --out results/reviewer_error/r20
-# 3) hold-out (results/experiment의 *_traces.json을 씀)
+# 3) hold-out (results/experiment와 results/revision의 *_traces.json을 씀)
 python scripts/generate_data.py --holdout
 python scripts/run_holdout.py --conditions B C D E F Dplus Eminus
 ```
