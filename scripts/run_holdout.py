@@ -64,14 +64,18 @@ def run_sync(jobs, cfg, data, out):
     rows = []
     engines = {}
     sem = SemanticLayer(data)
+    t0 = time.time()
     for k, (c, seed, pr, store) in enumerate(jobs, 1):
         eng = engines.setdefault(seed, Engine(make_llm(cfg, seed=seed), sem, cfg))
         g = oracle(data.facts(pr))
         p = eng.propose(pr, c, store, need_agreement=False)
         rows.append(make_row(pr, c, seed, store, g, p.decision, p.cited_traces, p.rationale, p.parse_error,
                              p.usage.input_tokens, p.usage.output_tokens, p.retrieved))
-        if k % 25 == 0:
-            print(f"[holdout] {k}/{len(jobs)}", flush=True)
+        if k % 10 == 0 or k == len(jobs):
+            el = time.time() - t0
+            acc = sum(r["correct"] for r in rows) / len(rows)
+            print(f"[holdout] {k}/{len(jobs)} ({k / len(jobs):.0%}) | 조건 {c} 시드 {seed} | 누적 정확도 {acc:.3f}"
+                  f" | 경과 {el / 60:.1f}분 | 남은 시간 약 {el / k * (len(jobs) - k) / 60:.0f}분", flush=True)
             pd.DataFrame(rows).to_csv(out / "holdout_rows_partial.csv", index=False, encoding="utf-8-sig")
     return rows
 
@@ -132,10 +136,13 @@ def run_batch(jobs, cfg, data, out, poll: int):
         state_path.write_text(json.dumps(state), encoding="utf-8")
         print(f"배치 제출: {b.id} ({len(lines)}건). 끝날 때까지 기다립니다. 끊기면 같은 명령을 다시 실행하세요.", flush=True)
 
+    t0 = time.time()
     while True:
         b = client.batches.retrieve(state["batch_id"])
         rc = b.request_counts
-        print(f"[batch {b.id}] {b.status} 완료 {rc.completed}/{rc.total} 실패 {rc.failed}", flush=True)
+        pct = f"{rc.completed / rc.total:.0%}" if rc.total else "-"
+        print(f"[batch {time.strftime('%H:%M:%S')}] 상태 {b.status} | 완료 {rc.completed}/{rc.total} ({pct}) | 실패 {rc.failed}"
+              f" | 기다린 시간 {(time.time() - t0) / 60:.0f}분 (다음 확인 {poll}초 뒤)", flush=True)
         if b.status in ("completed", "expired", "failed", "cancelled"):
             break
         time.sleep(poll)

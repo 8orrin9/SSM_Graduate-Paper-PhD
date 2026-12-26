@@ -9,6 +9,7 @@ revision 조건: --conditions F Dplus Eminus
 import argparse
 import json
 import sys
+import time
 from pathlib import Path
 
 import pandas as pd
@@ -45,8 +46,13 @@ def main():
     data = ErpData.from_sqlite(args.data)
     out = Path(args.out)
     summaries = []
+    total = reps * len(conds)
+    k = 0
+    t_all = time.time()
     for rep in range(reps):
         for c in conds:
+            k += 1
+            print(f"\n=== 실행 {k}/{total}: 조건 {c}, 시드 {rep} 시작 (전체 경과 {(time.time() - t_all) / 60:.0f}분) ===", flush=True)
             llm = make_llm(cfg, which=args.model, seed=rep)
             res = run_condition(data, cfg, llm, c, seed=rep, limit=args.limit, out_dir=out)
             s = res["summary"] | {"condition": c, "seed": rep, "llm": res["llm"], "is_mock": res["is_mock"]}

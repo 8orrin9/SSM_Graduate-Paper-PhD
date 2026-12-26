@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import random
 import re
+import time
 from dataclasses import asdict
 from pathlib import Path
 
@@ -53,8 +54,14 @@ def value_accuracy(cited: dict, f: dict) -> tuple[int, int]:
     return ok, n
 
 
+def _hms(sec: float) -> str:
+    sec = int(sec)
+    return f"{sec // 3600}:{sec % 3600 // 60:02d}:{sec % 60:02d}"
+
+
 def run_condition(data: ErpData, cfg: dict, llm: BaseLLM, condition: str, seed: int = 0,
-                  limit: int | None = None, out_dir: str | Path | None = None, verbose: bool = True) -> dict:
+                  limit: int | None = None, out_dir: str | Path | None = None, verbose: bool = True,
+                  progress_every: int = 10) -> dict:
     sem = SemanticLayer(data)
     eng = Engine(llm, sem, cfg)
     r = cfg["retrieval"]
@@ -76,6 +83,9 @@ def run_condition(data: ErpData, cfg: dict, llm: BaseLLM, condition: str, seed: 
         out_dir.mkdir(parents=True, exist_ok=True)
         jsonl = open(out_dir / f"{condition}_s{seed}_details.jsonl", "w", encoding="utf-8")
 
+    t0 = time.time()
+    n_events = 0
+    tok_in = 0
     for step, pr in enumerate(ids, 1):
         f = data.facts(pr)
         gold = oracle(f)
@@ -136,9 +146,20 @@ def run_condition(data: ErpData, cfg: dict, llm: BaseLLM, condition: str, seed: 
         if jsonl:
             jsonl.write(json.dumps(det, ensure_ascii=False, default=str) + "\n")
             jsonl.flush()
-        if verbose and step % 25 == 0:
-            acc = np.mean([x["correct"] for x in rows[-25:]])
-            print(f"[{condition} s{seed}] {step}/{len(ids)} 최근 25건 정확도 {acc:.2f}, 단계 {am.level}", flush=True)
+        tok_in += p.usage.input_tokens
+        if verbose:
+            # 진척도: 단계 전환은 즉시, 나머지는 progress_every건마다
+            for e in am.events[n_events:]:
+                print(f"[{condition} s{seed}]   ▶ {e['kind']} {e['from_level']}→{e['to_level']} ({e['step']}번째 요청 후)", flush=True)
+            n_events = len(am.events)
+            if step % progress_every == 0 or step == len(ids):
+                el = time.time() - t0
+                eta = el / step * (len(ids) - step)
+                acc_all = np.mean([x["correct"] for x in rows])
+                acc_recent = np.mean([x["correct"] for x in rows[-progress_every:]])
+                print(f"[{condition} s{seed}] {step}/{len(ids)} ({step / len(ids):.0%}) | 누적 정확도 {acc_all:.3f}"
+                      f" | 최근 {progress_every}건 {acc_recent:.2f} | 단계 {am.level} | 경과 {_hms(el)}"
+                      f" | 남은 시간 약 {_hms(eta)} | 입력 토큰 {tok_in / 1e6:.2f}M", flush=True)
 
     if jsonl:
         jsonl.close()
