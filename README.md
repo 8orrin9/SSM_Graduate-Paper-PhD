@@ -105,6 +105,3 @@ python scripts/run_holdout.py --conditions B E F --batch
 
 1)과 2)는 앞 요청의 판단 기록이 다음 요청에 쓰이는 순차 실험이라 Batch API를 쓸 수 없다.
 hold-out의 `--batch`는 OpenAI Batch API(요금 절반, 최대 24시간)로 한 번에 보내고, 끊기면 같은 명령으로 이어 받는다.
-
-```bash
-```
