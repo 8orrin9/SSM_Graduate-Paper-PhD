@@ -96,11 +96,15 @@ python -m pytest -q tests
 ```bash
 # 1) 추가 조건 (주 실험 결과를 덮어쓰지 않도록 다른 폴더에 저장)
 python scripts/run_experiment.py --conditions F Dplus Eminus --out results/revision
-# 2) 검토자 오류
-python scripts/run_experiment.py --conditions E --repeats 1 --reviewer-error 0.05 --out results/reviewer_error/r05
-python scripts/run_experiment.py --conditions E --repeats 1 --reviewer-error 0.10 --out results/reviewer_error/r10
+# 2) 검토자 오류 (20%)
 python scripts/run_experiment.py --conditions E --repeats 1 --reviewer-error 0.20 --out results/reviewer_error/r20
-# 3) hold-out (results/experiment와 results/revision의 *_traces.json을 씀)
+# 3) hold-out (results/experiment와 results/revision의 *_traces.json을 씀). 요청이 서로 독립이라 Batch API 사용
 python scripts/generate_data.py --holdout
-python scripts/run_holdout.py --conditions B C D E F Dplus Eminus
+python scripts/run_holdout.py --conditions B E F --batch
+```
+
+1)과 2)는 앞 요청의 판단 기록이 다음 요청에 쓰이는 순차 실험이라 Batch API를 쓸 수 없다.
+hold-out의 `--batch`는 OpenAI Batch API(요금 절반, 최대 24시간)로 한 번에 보내고, 끊기면 같은 명령으로 이어 받는다.
+
+```bash
 ```
