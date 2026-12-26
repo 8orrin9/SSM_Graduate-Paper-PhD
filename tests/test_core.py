@@ -116,3 +116,27 @@ def test_holdout_masters_same():
     for t in ["VND_MST", "ITM_MST", "CTR_PRC", "PO_HIST", "BDG"]:
         assert main.t(t).equals(ho.t(t))
     assert gold.PR_NO.iloc[0] == "PR-1001"
+
+
+def test_holdout_batch_roundtrip(small, tmp_path):
+    """배치 입력 줄을 만들고, 가짜 배치 결과를 행으로 되돌린다 (API 호출 없음)."""
+    import importlib.util
+    import json
+    spec = importlib.util.spec_from_file_location("rh", Path(__file__).resolve().parent.parent / "scripts" / "run_holdout.py")
+    rh = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(rh)
+    cfg, data, _ = small
+    ids = data.request_ids()[:6]
+    jobs = [("B", 0, pr, None) for pr in ids]
+    lines, meta = rh.build_batch_lines(jobs, cfg, data)
+    first = json.loads(lines[0])
+    assert first["url"] == "/v1/chat/completions" and first["custom_id"] == f"B|0|{ids[0]}"
+    assert "max_completion_tokens" in first["body"] and "temperature" not in first["body"]
+    results = {}
+    for ln in lines[:5]:   # 마지막 1건은 결과 없음 → retry
+        cid = json.loads(ln)["custom_id"]
+        content = json.dumps({"decision": "승인", "rationale": "x", "applied_rules": [], "cited_traces": []}, ensure_ascii=False)
+        results[cid] = {"custom_id": cid, "response": {"body": {"choices": [{"message": {"content": content}}],
+                                                               "usage": {"prompt_tokens": 10, "completion_tokens": 2}}}}
+    rows, retry = rh.rows_from_output(jobs, data, meta, results)
+    assert len(rows) == 5 and len(retry) == 1
